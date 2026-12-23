@@ -1,0 +1,53 @@
+# Per-asset config. session: "fx" = 17:00 NY open, "regular" = 09:30 NY open.
+# start = first month of data. tick = approximate price step (reporting only).
+# spread = rough guide (tight/medium/wide); real spreads come from check_data.
+# split_risk / roll_risk: engine refuses to run unless allow_unadjusted=True.
+[assets]
+EURUSD  = { class = "FOREX",   session = "fx",      start = "2003-05", tick = 0.0001, spread = "tight",  split_risk = false, roll_risk = false }
+GBPUSD  = { class = "FOREX",   session = "fx",      start = "2003-05", tick = 0.0001, spread = "tight",  split_risk = false, roll_risk = false }
+USDCHF  = { class = "FOREX",   session = "fx",      start = "2003-05", tick = 0.0001, spread = "tight",  split_risk = false, roll_risk = false }
+USDJPY  = { class = "FOREX",   session = "fx",      start = "2003-05", tick = 0.01,   spread = "tight",  split_risk = false, roll_risk = false }
+AUDUSD  = { class = "FOREX",   session = "fx",      start = "2003-08", tick = 0.0001, spread = "tight",  split_risk = false, roll_risk = false }
+EURCHF  = { class = "FOREX",   session = "fx",      start = "2003-08", tick = 0.0001, spread = "medium", split_risk = false, roll_risk = false }
+EURGBP  = { class = "FOREX",   session = "fx",      start = "2003-08", tick = 0.0001, spread = "medium", split_risk = false, roll_risk = false }
+EURJPY  = { class = "FOREX",   session = "fx",      start = "2003-08", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = false }
+GBPJPY  = { class = "FOREX",   session = "fx",      start = "2003-08", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = false }
+NZDUSD  = { class = "FOREX",   session = "fx",      start = "2003-08", tick = 0.0001, spread = "medium", split_risk = false, roll_risk = false }
+USDCAD  = { class = "FOREX",   session = "fx",      start = "2003-08", tick = 0.0001, spread = "tight",  split_risk = false, roll_risk = false }
+AUDJPY  = { class = "FOREX",   session = "fx",      start = "2003-11", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = false }
+CADJPY  = { class = "FOREX",   session = "fx",      start = "2004-10", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = false }
+EURAUD  = { class = "FOREX",   session = "fx",      start = "2005-10", tick = 0.0001, spread = "medium", split_risk = false, roll_risk = false }
+XAUUSD  = { class = "METALS",  session = "fx",      start = "2003-05", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = false }
+XAGUSD  = { class = "METALS",  session = "fx",      start = "2003-05", tick = 0.001,  spread = "wide",   split_risk = false, roll_risk = false }
+COPPER  = { class = "METALS",  session = "fx",      start = "2012-03", tick = 0.0001, spread = "wide",   split_risk = false, roll_risk = true }
+US500   = { class = "INDICES", session = "fx",      start = "2011-09", tick = 0.1,    spread = "medium", split_risk = false, roll_risk = false }
+US100   = { class = "INDICES", session = "fx",      start = "2011-09", tick = 0.1,    spread = "medium", split_risk = false, roll_risk = false }
+UK100   = { class = "INDICES", session = "fx",      start = "2011-09", tick = 0.1,    spread = "medium", split_risk = false, roll_risk = false }
+JP225   = { class = "INDICES", session = "fx",      start = "2011-09", tick = 1.0,    spread = "medium", split_risk = false, roll_risk = false }
+HK50    = { class = "INDICES", session = "fx",      start = "2013-06", tick = 1.0,    spread = "wide",   split_risk = false, roll_risk = false }
+GER40   = { class = "INDICES", session = "fx",      start = "2013-09", tick = 0.1,    spread = "medium", split_risk = false, roll_risk = false }
+US30    = { class = "INDICES", session = "fx",      start = "2013-09", tick = 1.0,    spread = "medium", split_risk = false, roll_risk = false }
+AUS200  = { class = "INDICES", session = "fx",      start = "2014-06", tick = 0.1,    spread = "wide",   split_risk = false, roll_risk = false }
+EU50    = { class = "INDICES", session = "fx",      start = "2014-06", tick = 0.1,    spread = "medium", split_risk = false, roll_risk = false }
+DXY     = { class = "INDICES", session = "fx",      start = "2017-12", tick = 0.001,  spread = "medium", split_risk = false, roll_risk = false }
+US2000  = { class = "INDICES", session = "fx",      start = "2019-03", tick = 0.1,    spread = "wide",   split_risk = false, roll_risk = false }
+VIX     = { class = "INDICES", session = "fx",      start = "2022-10", tick = 0.01,   spread = "wide",   split_risk = false, roll_risk = true }
+BRENT   = { class = "ENERGY",  session = "fx",      start = "2010-12", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = true }
+USOIL   = { class = "ENERGY",  session = "fx",      start = "2011-09", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = true }
+NATGAS  = { class = "ENERGY",  session = "fx",      start = "2012-09", tick = 0.001,  spread = "wide",   split_risk = false, roll_risk = true }
+BUND    = { class = "BONDS",   session = "fx",      start = "2018-05", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = true }
+USTBOND = { class = "BONDS",   session = "fx",      start = "2019-01", tick = 0.01,   spread = "medium", split_risk = false, roll_risk = true }
+BTCUSD  = { class = "CRYPTO",  session = "fx",      start = "2017-05", tick = 0.1,    spread = "wide",   split_risk = false, roll_risk = false }
+ETHUSD  = { class = "CRYPTO",  session = "fx",      start = "2017-12", tick = 0.01,   spread = "wide",   split_risk = false, roll_risk = false }
+SPY     = { class = "ETF",     session = "regular", start = "2017-02", tick = 0.01,   spread = "tight",  split_risk = false, roll_risk = false }
+QQQ     = { class = "ETF",     session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = false, roll_risk = false }
+TLT     = { class = "ETF",     session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = false, roll_risk = false }
+GLD     = { class = "ETF",     session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = false, roll_risk = false }
+EEM     = { class = "ETF",     session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = false, roll_risk = false }
+AAPL    = { class = "STOCKS",  session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = true,  roll_risk = false }
+MSFT    = { class = "STOCKS",  session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = true,  roll_risk = false }
+NVDA    = { class = "STOCKS",  session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = true,  roll_risk = false }
+AMZN    = { class = "STOCKS",  session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = true,  roll_risk = false }
+GOOGL   = { class = "STOCKS",  session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = true,  roll_risk = false }
+META    = { class = "STOCKS",  session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = true,  roll_risk = false }
+TSLA    = { class = "STOCKS",  session = "regular", start = "2017-01", tick = 0.01,   spread = "tight",  split_risk = true,  roll_risk = false }

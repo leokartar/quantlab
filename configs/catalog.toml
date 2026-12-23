@@ -1,0 +1,23 @@
+# Source KEY -> local friendly name. A KEY that is not listed keeps its KEY as name.
+[markets]
+SPYUSUSD = { name = "SPY", class = "ETF", session = "regular" }
+QQQUSUSD = { name = "QQQ", class = "ETF", session = "regular" }
+TLTUSUSD = { name = "TLT", class = "ETF", session = "regular" }
+GLDUSUSD = { name = "GLD", class = "ETF", session = "regular" }
+EEMUSUSD = { name = "EEM", class = "ETF", session = "regular" }
+AAPLUSUSD = { name = "AAPL", class = "STOCKS", session = "regular" }
+MSFTUSUSD = { name = "MSFT", class = "STOCKS", session = "regular" }
+NVDAUSUSD = { name = "NVDA", class = "STOCKS", session = "regular" }
+AMZNUSUSD = { name = "AMZN", class = "STOCKS", session = "regular" }
+GOOGLUSUSD = { name = "GOOGL", class = "STOCKS", session = "regular" }
+TSLAUSUSD = { name = "TSLA", class = "STOCKS", session = "regular" }
+FBUSUSD = { name = "META", class = "STOCKS", session = "regular" }
+USA30IDXUSD = { name = "US30", class = "INDICES", session = "fx" }
+USSC2000IDXUSD = { name = "US2000", class = "INDICES", session = "fx" }
+VOLIDXUSD = { name = "VIX", class = "INDICES", session = "fx" }
+EUSIDXEUR = { name = "EU50", class = "INDICES", session = "fx" }
+BRENTCMDUSD = { name = "BRENT", class = "ENERGY", session = "fx" }
+GASCMDUSD = { name = "NATGAS", class = "ENERGY", session = "fx" }
+USTBONDTRUSD = { name = "USTBOND", class = "BONDS", session = "fx" }
+BUNDTREUR = { name = "BUND", class = "BONDS", session = "fx" }
+XCUUSD = { name = "COPPER", class = "METALS", session = "fx" }

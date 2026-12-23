@@ -1,0 +1,7 @@
+# Where market data is downloaded from. Only public release download URLs are used.
+[source]
+base_url = "https://github.com"
+repo = "leokartar/dukascopy-data"
+tag_prefix = "m1-"
+meta_tag = "meta"
+catalog_path = "raw/refs/heads/main/markets.json"

@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Backup",
+      "type": "shell",
+      "command": ".venv/bin/python",
+      "args": ["-m", "qlab.backup"],
+      "windows": { "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
+      "problemMatcher": []
+    }
+  ]
+}

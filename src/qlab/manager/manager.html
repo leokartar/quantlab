@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuantLab Manager</title>
+<style>
+:root { color-scheme: light dark; --bg: #eef1f5; --panel: #fff; --ink: #17202b; --muted: #5c6877;
+  --line: #d5dbe4; --accent: #1d5fa8; --on-accent: #fff; --warn: #9a5b00; --bad: #b3261e; --track: #dfe4ec; }
+@media (prefers-color-scheme: dark) { :root { --bg: #131920; --panel: #1b232e; --ink: #e5eaf0; --muted: #9aa7b6;
+  --line: #303b49; --accent: #72acec; --on-accent: #0f1720; --warn: #e3a94a; --bad: #f2877f; --track: #2b3543; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; gap: 24px; align-items: baseline; padding: 12px 20px; background: var(--panel);
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+h1 { font: 600 20px "Bahnschrift", "Segoe UI", sans-serif; margin: 0; }
+nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; }
+nav button[aria-current="page"] { border-bottom-color: var(--accent); font-weight: 600; }
+main { padding: 16px 20px 96px; }
+button, input, select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 4px; padding: 5px 10px; }
+button { cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; }
+td.label { white-space: normal; min-width: 180px; }
+.num { text-align: right; }
+.muted { color: var(--muted); }
+.warn { color: var(--warn); }
+.bad { color: var(--bad); }
+.ok { color: var(--accent); }
+.cover { position: relative; width: 150px; height: 8px; background: var(--track); border-radius: 2px; }
+.cover i { position: absolute; top: 0; bottom: 0; background: var(--muted); opacity: .45; }
+.cover b { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  padding: 10px 20px; background: var(--panel); border-top: 1px solid var(--line); }
+#bar[hidden] { display: none; }
+progress { width: 220px; accent-color: var(--accent); }
+pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px;
+  max-height: 260px; overflow: auto; }
+#message { margin: 0 0 10px; }
+.form { display: grid; gap: 8px; max-width: 640px; }
+.form label { display: grid; grid-template-columns: 220px 1fr; gap: 8px; align-items: center; }
+.form input[type="checkbox"] { justify-self: start; }
+.form button { justify-self: start; }
+textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 4px; padding: 5px 10px; resize: vertical; }
+</style>
+</head>
+<body>
+<header><h1>QuantLab</h1><nav id="nav" class="row" style="margin:0"></nav></header>
+<main><p id="message" role="status"></p><div id="view"></div></main>
+<div id="bar" hidden></div>
+<script>
+"use strict";
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+const $ = id => document.getElementById(id);
+
+/* All text goes through textContent, so names from the source can never run as HTML. */
+function h(tag, props = {}, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children.flat().filter(c => c !== null && c !== false));
+  return el;
+}
+const button = (text, onclick, props = {}) => h("button", { type: "button", textContent: text, onclick, ...props });
+const size = n => n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(0) + " MB"
+  : Math.ceil(n / 1e3) + " KB";
+const say = (text, kind = "muted") => { $("message").textContent = text; $("message").className = kind; };
+
+async function api(path, body) {
+  const options = { headers: { "X-QL-Token": TOKEN } };
+  if (body !== undefined) Object.assign(options, { method: "POST", body: JSON.stringify(body) });
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+/* Run an action and show any error instead of failing silently. */
+const run = async action => { try { say(""); await action(); } catch (error) { say(error.message, "bad"); } };
+
+const VIEWS = {};
+let current = "markets";
+function show(name) {
+  current = name;
+  $("bar").hidden = true;
+  $("nav").replaceChildren(...Object.entries(VIEWS).map(([key, view]) => button(view.title, () => show(key),
+    key === name ? { ariaCurrent: "page" } : {})));
+  $("view").replaceChildren();
+  run(VIEWS[name].open);
+}
+
+/* ---------- Markets ---------- */
+const market = { data: null, presets: null, selected: new Set(), cat: "All", text: "", sort: "installed", hideEmpty: true };
+
+function statusCell(m) {
+  if (m.status === "installed") {
+    const years = m.installed_years ? m.installed_years.join("–") : "";
+    return h("td", { className: "ok" }, `Installed ${years}, ${m.rows.toLocaleString()} rows, ${size(m.disk_bytes)}`);
+  }
+  if (m.status === "unmanaged") return h("td", { className: "ok" }, `Installed (own file), ${size(m.disk_bytes)}`);
+  const text = m.first_year === null ? "No data" : m.status[0].toUpperCase() + m.status.slice(1);
+  return h("td", { className: m.status === "failed" ? "bad" : m.status === "update available" ? "warn" : "muted" }, text);
+}
+
+function coverage(m, low, high) {
+  const span = high - low + 1;
+  const piece = (tag, from, to) => h(tag, { style: `left:${(from - low) / span * 100}%;width:${(to - from + 1) / span * 100}%` });
+  return h("div", { className: "cover", title: m.first_year ? `Data from ${m.first_year}` : "No data" },
+    m.first_year ? piece("i", m.first_year, high) : null,
+    m.installed_years ? piece("b", ...m.installed_years) : null);
+}
+
+function visibleMarkets() {
+  const wanted = market.text.toLowerCase();
+  const order = {
+    installed: (a, b) => (b.disk_bytes !== null) - (a.disk_bytes !== null) || a.name.localeCompare(b.name),
+    name: (a, b) => a.name.localeCompare(b.name),
+    start: (a, b) => (a.first_year ?? 9999) - (b.first_year ?? 9999) || a.name.localeCompare(b.name),
+    size: (a, b) => b.size_bytes - a.size_bytes,
+  };
+  return market.data.markets.filter(m => (market.cat === "All" || m.cat === market.cat)
+    && (!market.hideEmpty || m.first_year !== null)
+    && `${m.key} ${m.name} ${m.label} ${m.sub} ${m.cat}`.toLowerCase().includes(wanted)).sort(order[market.sort]);
+}
+
+function drawTable() {
+  const rows = visibleMarkets();
+  const years = market.data.markets.map(m => m.first_year).filter(y => y !== null);
+  const low = Math.min(...years), high = Number(market.data.generated.slice(0, 4));
+  const all = h("input", { type: "checkbox", ariaLabel: "Select all shown",
+    checked: rows.length > 0 && rows.every(m => market.selected.has(m.key)),
+    onchange: e => { rows.forEach(m => e.target.checked ? market.selected.add(m.key) : market.selected.delete(m.key));
+      drawTable(); drawBar(); } });
+  const head = h("tr", {}, h("th", {}, all), ...["Name", "Source key", "Description", "Category", "Country or type",
+    `Data ${low}–${high}`, "Full size", "Status"].map(t => h("th", { textContent: t })));
+  const body = rows.map(m => h("tr", {},
+    h("td", {}, h("input", { type: "checkbox", ariaLabel: "Select " + m.name, checked: market.selected.has(m.key),
+      onchange: e => { e.target.checked ? market.selected.add(m.key) : market.selected.delete(m.key); drawBar(); } })),
+    h("td", {}, h("strong", { textContent: m.name })), h("td", { className: "muted" }, m.key),
+    h("td", { className: "label" }, m.label), h("td", {}, m.cat), h("td", {}, m.sub),
+    h("td", {}, coverage(m, low, high)), h("td", { className: "num" }, m.first_year === null ? "" : size(m.size_bytes)),
+    statusCell(m)));
+  $("table").replaceChildren(h("table", {}, h("thead", {}, head), h("tbody", {}, body)));
+  $("count").textContent = `${rows.length} shown`;
+}
+
+let estimateRequest = 0;
+function drawBar() {
+  const bar = $("bar"), keys = [...market.selected];
+  bar.hidden = current !== "markets" || keys.length === 0;
+  if (bar.hidden) return;
+  const chosen = market.data.markets.filter(m => market.selected.has(m.key));
+  const installed = chosen.filter(m => m.disk_bytes !== null).map(m => m.name);
+  const fresh = chosen.filter(m => m.disk_bytes === null).map(m => m.key);
+  const own = chosen.filter(m => m.status === "unmanaged").length;
+  const info = h("span", { textContent: fresh.length ? "Calculating size…" : "No new markets to download" });
+  const kept = own ? h("span", { className: "muted", textContent: `${own} of your own files are kept unless you rebuild` }) : null;
+  const year = h("input", { id: "year", type: "number", min: 1990, max: 2100, placeholder: "all years",
+    value: market.year || "", style: "width:100px", onchange: e => { market.year = e.target.value; recalculate(); } });
+  const fromYear = () => market.year ? Number(market.year) : null;
+  const queue = action => run(async () => {
+    await api("/api/queue", { keys, action, from_year: fromYear() });
+    market.selected.clear();
+    show("queue");
+  });
+  const add = button("Add or update", () => queue("sync"), { className: "primary", disabled: fresh.length > 0 });
+  bar.replaceChildren(h("strong", { textContent: `${keys.length} selected` }), h("label", {}, "From year ", year),
+    info, kept, add,
+    button("Rebuild", () => confirm("Download again and replace these files?") && queue("rebuild")),
+    button("Remove", () => confirm(`Delete the data of ${installed.join(", ")}?`) && run(async () => {
+      await api("/api/delete", { names: installed, confirm: true });
+      market.selected.clear();
+      await openMarkets();
+    }), { disabled: installed.length === 0 }),
+    button("Clear selection", () => { market.selected.clear(); drawTable(); drawBar(); }));
+  recalculate();
+
+  /* Updates the text and button in place: rebuilding the bar would swallow a click on it. */
+  function recalculate() {
+    const request = ++estimateRequest;
+    if (fresh.length) run(async () => {
+    const e = await api("/api/estimate", { keys: fresh, from_year: fromYear() });
+    if (request !== estimateRequest) return;
+    info.textContent = `New: download ${size(e.download_bytes)}, on disk ${size(e.parquet_bytes)}, free ${size(e.free_bytes)}`
+      + (e.fits ? "" : ". Not enough disk space");
+    info.className = e.fits ? "" : "bad";
+      add.disabled = !e.fits;
+    });
+  }
+}
+
+async function openMarkets() {
+  say("Loading the market list…");
+  [market.data, market.presets] = await Promise.all([api("/api/markets"), api("/api/presets")]);
+  say("");
+  if (current !== "markets") return;
+  const redraw = () => { drawControls(); drawTable(); };
+  const drawControls = () => {
+    const cats = ["All", ...[...new Set(market.data.markets.map(m => m.cat))].sort()];
+    $("chips").replaceChildren(...cats.map(c => button(c, () => { market.cat = c; redraw(); },
+      { ariaPressed: String(c === market.cat) })));
+  };
+  const presetNames = { watchlist: "My watchlist", forex: "All forex", crypto: "All crypto", all: "Everything" };
+  $("view").replaceChildren(
+    h("div", { className: "row" },
+      h("input", { type: "search", placeholder: "Search markets", value: market.text,
+        oninput: e => { market.text = e.target.value; drawTable(); } }),
+      h("label", {}, "Sort by ", h("select", { onchange: e => { market.sort = e.target.value; drawTable(); } },
+        [["installed", "installed first"], ["name", "name"], ["start", "data start"], ["size", "size"]].map(([value, text]) =>
+          h("option", { value, textContent: text, selected: value === market.sort })))),
+      h("label", {}, h("input", { type: "checkbox", checked: market.hideEmpty,
+        onchange: e => { market.hideEmpty = e.target.checked; drawTable(); } }), " Hide markets without data"),
+      h("span", { id: "count", className: "muted" }),
+      h("span", { className: "muted", textContent: `${size(market.data.free_bytes)} free on disk` })),
+    h("div", { className: "row" }, h("span", { textContent: "Select:" }),
+      Object.entries(presetNames).map(([key, text]) => button(text, () => {
+        market.selected = new Set(market.presets[key]);
+        drawTable(); drawBar();
+      }))),
+    h("div", { id: "chips", className: "row" }),
+    h("div", { id: "table", className: "scroll" }));
+  redraw();
+  drawBar();
+}
+VIEWS.markets = { title: "Markets", open: openMarkets };
+
+/* ---------- Queue ---------- */
+let timer = 0;
+function drawQueue(state) {
+  const act = (path, body = {}) => run(async () => drawQueue(await api(path, body)));
+  const items = state.items.map(i => h("tr", {},
+    h("td", {}, h("strong", { textContent: i.name })),
+    h("td", { className: i.status === "failed" ? "bad" : i.status === "done" ? "ok" : "" }, i.status),
+    h("td", {}, h("progress", { max: i.bytes_total || 1, value: i.status === "done" ? i.bytes_total || 1 : i.bytes_done })),
+    h("td", {}, i.years_total ? `${i.years_done}/${i.years_total} years` : ""),
+    h("td", { className: "num" }, i.bytes_total ? `${size(i.bytes_done)} of ${size(i.bytes_total)}` : ""),
+    h("td", { className: "num" }, i.status === "downloading" ? size(i.speed) + "/s" : ""),
+    h("td", { className: "num" }, i.eta === null ? "" : `${Math.ceil(i.eta)} s left`),
+    h("td", { className: "label muted" }, i.message),
+    h("td", {}, ["queued", "downloading"].includes(i.status)
+      ? button("Cancel", () => act("/api/queue/cancel", { key: i.key })) : null)));
+  $("view").replaceChildren(
+    h("div", { className: "row" },
+      state.paused ? button("Resume", () => act("/api/queue/resume"), { className: "primary" })
+        : button("Pause", () => act("/api/queue/pause")),
+      button("Cancel all", () => confirm("Cancel all downloads?") && act("/api/queue/cancel")),
+      button("Retry failed", () => act("/api/queue/retry"))),
+    items.length ? h("div", { className: "scroll" }, h("table", {}, h("tbody", {}, items)))
+      : h("p", {}, "Nothing is queued. Select markets on the Markets tab and choose Add or update."),
+    h("h3", { textContent: "Log" }), h("pre", { textContent: state.log.join("\n") || "No entries yet." }));
+}
+async function openQueue() {
+  clearTimeout(timer);
+  const state = await api("/api/queue");
+  if (current !== "queue") return;
+  drawQueue(state);
+  timer = setTimeout(() => current === "queue" && run(openQueue), 1000);
+}
+VIEWS.queue = { title: "Queue", open: openQueue };
+
+/* ---------- shared by the other tabs ---------- */
+const table = (titles, rows) => h("div", { className: "scroll" }, h("table", {},
+  h("thead", {}, h("tr", {}, titles.map(t => h("th", { textContent: t })))), h("tbody", {}, rows)));
+const field = (text, control) => h("label", {}, h("span", { textContent: text }), control);
+const choice = (values, selected, props = {}) => h("select", props,
+  values.map(v => h("option", { value: v, textContent: v || "(none)", selected: v === selected })));
+
+/* ---------- Installed data ---------- */
+function checkReport(report) {
+  const columns = { asset: "Name", status: "Result", rows: "Rows", first_utc: "First", null_pct: "Missing %",
+    crossed_rows: "Crossed", max_gap_days: "Longest gap, days", splits: "Splits", jumps: "Jumps", notes: "Notes" };
+  return [h("h3", { textContent: report.passed ? "Data check passed" : "Data check found failures" }),
+    table(Object.values(columns), report.rows.map(r => h("tr", {}, Object.keys(columns).map(key => h("td",
+      { textContent: r[key] ?? "", className: r[key] === "FAIL" ? "bad" : r[key] === "WARN" ? "warn" : "" })))))];
+}
+
+async function openInstalled() {
+  const { assets } = await api("/api/installed");
+  if (current !== "installed") return;
+  const report = h("div");
+  const check = names => run(async () => {
+    say("Checking the data. This can take a few minutes…");
+    const result = await api("/api/check", { names });
+    say("");
+    report.replaceChildren(...checkReport(result));
+    report.scrollIntoView();
+  });
+  const rebuild = name => run(async () => {
+    const found = (await api("/api/markets")).markets.find(m => m.name === name);
+    if (!found) throw new Error(`${name} is not in the download source, so it cannot be rebuilt`);
+    if (!confirm(`Download ${name} again (${size(found.download_bytes)}) and replace the file?`)) return;
+    await api("/api/queue", { keys: [found.key], action: "rebuild" });
+    show("queue");
+  });
+  const rename = name => {
+    const next = prompt(`New name for ${name}`, name);
+    if (next && next !== name) run(async () => { await api("/api/rename", { name, new: next }); await openInstalled(); });
+  };
+  const remove = name => confirm(`Delete the data of ${name}?`) && run(async () => {
+    await api("/api/delete", { names: [name], confirm: true });
+    await openInstalled();
+  });
+  const rows = assets.map(a => h("tr", {}, h("td", {}, a.class), h("td", {}, h("strong", { textContent: a.name })),
+    h("td", { className: "num" }, a.rows.toLocaleString()), h("td", {}, a.first), h("td", {}, a.last),
+    h("td", { className: "num" }, size(a.bytes)),
+    h("td", { className: "muted" }, a.built_at ? a.built_at.slice(0, 10) : "own file"),
+    h("td", {}, button("Check", () => check([a.name])), " ", button("Rebuild", () => rebuild(a.name)), " ",
+      button("Rename", () => rename(a.name)), " ", button("Delete", () => remove(a.name)))));
+  $("view").replaceChildren(
+    h("div", { className: "row" }, button("Check all", () => check([]), { className: "primary" }),
+      h("span", { className: "muted", textContent: `${assets.length} installed` })),
+    assets.length ? table(["Class", "Name", "Rows", "First date", "Last date", "Size", "Built", ""], rows)
+      : h("p", {}, "No data is installed. Choose markets on the Markets tab."),
+    report);
+}
+VIEWS.installed = { title: "Installed data", open: openInstalled };
+
+/* ---------- Convert ---------- */
+const CLASSES = ["OTHER", "FOREX", "METALS", "INDICES", "ENERGY", "BONDS", "CRYPTO", "ETF", "FUNDS", "STOCKS",
+  "AGRICULTURE"];
+
+async function openConvert() {
+  const { folder, items } = await api("/api/imports");
+  if (current !== "convert") return;
+  const form = h("div", { className: "form" });
+  const output = h("pre", { hidden: true });
+  const force = h("input", { type: "checkbox" });
+  const send = body => run(async () => {
+    say("Converting…");
+    const result = await api("/api/convert", { ...body, force: force.checked });
+    say(result.failed ? "Some files failed" : "Finished", result.failed ? "bad" : "ok");
+    output.hidden = false;
+    output.textContent = result.lines.join("\n");
+  });
+  const pick = async index => {
+    output.hidden = true;
+    form.replaceChildren();
+    const item = items[index];
+    if (!item) return;
+    const replace = field("Replace existing data", force);
+    if (item.is_folder) {
+      form.append(replace, button("Convert folder", () => send({ path: item.path }), { className: "primary" }));
+      return;
+    }
+    const { columns } = await api("/api/imports/columns", { path: item.path });
+    const guess = name => columns.find(c => c.toLowerCase() === name) || (name === "time"
+      ? columns.find(c => /time|date/i.test(c)) : "") || "";
+    const map = Object.fromEntries(["time", "open", "high", "low", "close", "volume"].map(n =>
+      [n, choice(["", ...columns], guess(n))]));
+    const unit = choice(["text", "s", "ms", "us"], "text");
+    const zone = h("input", { value: "UTC" });
+    const name = h("input", { placeholder: "MYDATA" });
+    const kind = choice(CLASSES, "OTHER");
+    const session = choice(["fx", "regular"], "fx");
+    form.append(...Object.entries(map).map(([n, control]) => field(`Column for ${n}`, control)),
+      field("Time format", unit), field("Time zone of text times", zone), field("Name", name),
+      field("Class", kind), field("Session", session), replace,
+      h("p", { className: "muted", textContent: "This file has one price, so bid and ask will be equal (no spread). "
+        + "Set trading costs yourself in backtests." }),
+      button("Convert file", () => send({ path: item.path, unit: unit.value, timezone: zone.value,
+        name: name.value.trim(), class: kind.value, session: session.value,
+        columns: Object.fromEntries(Object.entries(map).map(([n, control]) => [n, control.value])) }),
+        { className: "primary" }));
+  };
+  const source = h("select", { onchange: e => run(() => pick(Number(e.target.value))) },
+    h("option", { value: -1, textContent: "Choose a file or folder" }),
+    items.map((item, i) => h("option", { value: i, textContent: item.path + (item.is_folder ? "/" : "") })));
+  $("view").replaceChildren(
+    h("p", {}, "Put CSV files in this folder, then press Refresh: ", h("strong", { textContent: folder })),
+    h("div", { className: "row" }, source, button("Refresh", () => run(openConvert))), form, output);
+}
+VIEWS.convert = { title: "Convert", open: openConvert };
+
+/* ---------- Projects ---------- */
+async function openProjects() {
+  const { projects } = await api("/api/projects");
+  if (current !== "projects") return;
+  const info = await api("/api/backup");
+  const name = h("input", { placeholder: "my_new_idea" });
+  const open = (project, editor) => run(() => api("/api/projects/open", { name: project, editor }));
+  $("view").replaceChildren(
+    h("div", { className: "row" }, button("Back up now", () => run(async () => {
+      say("Backing up…");
+      const result = await api("/api/backup", {});
+      await openProjects();
+      say(result.lines.join(" "), "ok");
+    }), { className: "primary" }), h("span", { className: "muted",
+      textContent: info.last ? "Last backup: " + info.last.replace("T", " ").slice(0, 16) : "No backup yet" })),
+    h("div", { className: "row" }, name, button("Create project", () => run(async () => {
+      await api("/api/projects", { name: name.value.trim() });
+      await openProjects();
+    }), { className: "primary" })),
+    projects.length ? table(["Project", ""], projects.map(p => h("tr", {}, h("td", {}, p),
+      h("td", {}, button("Open folder", () => open(p, false)), " ", button("Open in VS Code", () => open(p, true))))))
+      : h("p", {}, "No projects yet. Type a name and press Create project."));
+}
+VIEWS.projects = { title: "Projects", open: openProjects };
+
+/* ---------- Settings ---------- */
+async function openSettings() {
+  const saved = await api("/api/settings");
+  if (current !== "settings") return;
+  const text = key => h("input", { value: saved[key] ?? "" });
+  const number = key => h("input", { type: "number", value: saved[key] ?? "" });
+  const controls = { source_repo: text("source_repo"), data_dir: text("data_dir"), concurrency: number("concurrency"),
+    port: number("port"), from_year: number("from_year"), keep_raw: h("input", { type: "checkbox", checked: saved.keep_raw }),
+    auto_backup: h("input", { type: "checkbox", checked: saved.auto_backup }) };
+  const list = h("textarea", { rows: 6, value: saved.watchlist.join(" ") });
+  const read = (key, control) => control.type === "checkbox" ? control.checked
+    : control.type === "number" ? (control.value === "" ? null : Number(control.value)) : control.value.trim();
+  const save = () => run(async () => {
+    const changed = {};
+    for (const [key, control] of Object.entries(controls)) {
+      const value = read(key, control);
+      if (value !== (saved[key] ?? (control.type === "number" ? null : ""))) changed[key] = value;
+    }
+    const names = list.value.split(/[\s,]+/).filter(Boolean);
+    if (names.join(" ") !== saved.watchlist.join(" ")) changed.watchlist = names;
+    await api("/api/settings", changed);
+    await openSettings();
+    say("Settings saved", "ok");
+  });
+  $("view").replaceChildren(h("div", { className: "form" },
+    field("Download source (owner/repo)", controls.source_repo),
+    field("Data folder (empty = data)", controls.data_dir),
+    h("p", { className: "muted", textContent: `Data is now in ${saved.effective_data_dir}. Files are not moved for you.` }),
+    field("Parallel downloads", controls.concurrency),
+    field("Port (0 = any, needs restart)", controls.port),
+    field("First year to download", controls.from_year),
+    field("Keep downloaded CSV files", controls.keep_raw),
+    field("Back up my work automatically", controls.auto_backup),
+    field("My watchlist", list),
+    button("Save changes", save, { className: "primary" })));
+}
+VIEWS.settings = { title: "Settings", open: openSettings };
+
+/* ---------- start ---------- */
+show(current);
+</script>
+</body>
+</html>

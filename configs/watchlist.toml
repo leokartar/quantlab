@@ -1,0 +1,13 @@
+# Default markets to install, by friendly name.
+[watchlist]
+markets = [
+  "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD",
+  "EURJPY", "GBPJPY", "EURGBP", "AUDJPY", "EURAUD", "EURCHF", "CADJPY",
+  "XAUUSD", "XAGUSD", "COPPER",
+  "US500", "US100", "US30", "US2000", "DXY", "VIX", "GER40", "UK100", "EU50", "JP225", "HK50", "AUS200",
+  "USOIL", "BRENT", "NATGAS",
+  "USTBOND", "BUND",
+  "BTCUSD", "ETHUSD",
+  "SPY", "QQQ", "TLT", "GLD", "EEM",
+  "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "TSLA", "META",
+]
